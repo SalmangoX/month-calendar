@@ -26,6 +26,8 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     private var triedMirror = false
     private var committed = false
     private var loadTimer: Timer?
+    /** 网页的启动动画脚本已经在跑（会发 boot 来撤原生 logo）：兜底多等一会儿 */
+    private var bootHello = false
 
     override init() {
         var s = Bundle.main.object(forInfoDictionaryKey: "CadenceAppURL") as? String ?? "https://salmangox.github.io/month-calendar/"
@@ -186,6 +188,8 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             icloudWrite: function (body, cb) { post('icloudWrite', [String(body), String(cb)]); },
             sysCalRead: function (j, cb) { post('sysCalRead', [String(j), String(cb)]); },
             devRot: function (on) { post('devRot', [!!on]); },
+            bootHello: function () { post('bootHello'); },   // 启动动画脚本在跑，会来撤 logo（兜底多等一会儿）
+            bootShown: function () { post('boot'); },   // 启动动画：网页那颗 logo 画出来了，原生那颗撤掉（RootView）
             openCam: function (j) { post('openCam', [String(j)]); }   // 纪念相机：原生全屏打开（NativeCam.swift）   // 纪念相机：开着时原生报手机横竖（App 只竖屏，网页自己收不到）
           };
         })();
@@ -310,6 +314,8 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         case "icloudWrite": callback(s(1), CloudSync.shared.write(s(0)))
         case "sysCalRead": let cb = s(1), j = s(0); Task { callback(cb, await SysCal.read(j)) }   // 导入：读系统日历
         case "drawer": nav.openDrawer()
+        case "boot": nav.bootDone()
+        case "bootHello": bootHello = true
         case "devRot": watchRotation(b(0))
         case "openCam":
             let cam = NativeCamModel.shared
@@ -372,6 +378,8 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // 兜底：旧网页没有启动动画、不会发 boot
+        DispatchQueue.main.asyncAfter(deadline: .now() + (bootHello ? 6 : 1.5)) { [weak self] in self?.nav.bootDone() }
         guard webView.url?.host == appURL.host else { return }
         loaded = true
         triedCache = false
@@ -402,6 +410,7 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         <div class="c"><h1>\(I18n.t("连不上网络"))</h1><p>\(I18n.t("第一次打开需要联网下载节律，之后断网也能用。"))</p>
         <button onclick="webkit.messageHandlers.mc.postMessage({name:'retry'})">\(I18n.t("重试"))</button></div>
         """
+        nav.bootDone()
         web.loadHTMLString(html, baseURL: nil)
     }
 

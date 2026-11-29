@@ -4,7 +4,7 @@
     <color name="accent">#2B2D33</color>
     <!-- 日历选区的蓝（网页里的 cs 变量）：今天、选中的日子；主色 accent 是中性黑白（用户定的：界面里不要蓝色） -->
     <color name="sel">#4F80C4</color>
-    <color name="app_bg">#F7FAFC</color>
+    <color name="app_bg">#F8F8FA</color>
     <color name="w_bg">#FBFBFC</color>
     <color name="w_line">#EAEAED</color>
     <color name="w_text">#171B20</color>

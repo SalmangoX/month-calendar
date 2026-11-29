@@ -8,5 +8,6 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowSplashScreenBackground">@color/app_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/boot_splash</item>
     </style>
 </resources>

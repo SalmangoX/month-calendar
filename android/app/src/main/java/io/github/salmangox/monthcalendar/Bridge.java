@@ -30,6 +30,18 @@ final class Bridge {
         this.c = a.getApplicationContext();
     }
 
+    /** 启动动画：网页那颗 logo 已经画出来了，原生那颗撤掉（index.html 的 #boot） */
+    @JavascriptInterface
+    public void bootShown() { a.runOnUiThread(a::bootShown); }
+
+    /** 启动动画：网页有启动动画、等它的 logo 画出来会调 bootShown（原生的兜底多等一会儿） */
+    @JavascriptInterface
+    public void bootHello() { a.bootHello = true; }
+
+    /** 启动动画：屏幕正中比网页正中低多少（网页的 px），网页的 logo 按它对齐原生那颗 */
+    @JavascriptInterface
+    public float bootDy() { return a.bootDy; }
+
     /** 纪念相机：原生全屏打开（NativeCam.kt）；拍好的照片由网页 Days.addShot 收进相册 */
     @JavascriptInterface
     public void openCam(String json) { a.openNativeCam(json); }

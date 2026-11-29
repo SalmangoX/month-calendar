@@ -68,6 +68,20 @@ final class NavModel: ObservableObject {
     var lgT: Double = 0
     @Published var drawer: Drawer?
     @Published var drawerOpen = false
+    /// iPhone 启动：网页的启动动画（index.html 的 #boot）画出来之前，原生在屏幕正中接着启动画面画同一颗 logo（RootView）；网页发来 boot 后撤掉
+    @Published var booting = true
+    /// 启动动画（劈开、推开约 0.3 秒）播完之前，原生底栏和玻璃层先不露出来（它们画在网页上面，会盖在启动动画上）
+    @Published var bootHide = true
+    /// 网页的启动动画第一帧（静止的 logo）画出来了（或者兜底）：撤掉原生 logo，再让网页开始劈开（__bootGo），
+    /// 动画播完再让底栏、玻璃层出来
+    func bootDone() {
+        guard booting else { return }
+        booting = false
+        DispatchQueue.main.async { [weak self] in self?.eval("window.__bootGo&&__bootGo()", nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [weak self] in
+            withAnimation(.easeOut(duration: 0.15)) { self?.bootHide = false }
+        }
+    }
     /// 日历栏被左右拉动的距离：负 = 往回推（收起），正 = 往外拉（果冻一样变宽）
     @Published var drawerPull: CGFloat = 0
     var wheeling = false

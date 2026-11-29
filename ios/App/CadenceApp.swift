@@ -47,7 +47,18 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             WebView(controller: c).ignoresSafeArea()
+            if m.booting {
+                // 接着启动画面（Info.plist 的 UILaunchScreen：AppBg 底色 + BootLogo）在同一位置画同一颗 logo，
+                // 网页启动动画的第一帧画出来（下面是同一颗）再撤掉，看起来是同一颗 logo 被线劈开
+                ZStack {
+                    Color(uiColor: WebController.appBg)
+                    Image("BootLogo").resizable().frame(width: 96, height: 96)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
             GlassLayer(m: m).ignoresSafeArea() // 网页里的玻璃控件：系统液态玻璃
+                .opacity(m.bootHide ? 0 : 1)   // 启动动画播完再出来（它画在网页上面，会盖住劈开）
             if m.dock != nil {
                 // 新底栏：左时钟胶囊 · 中分页点 · 右 logo 扇形菜单（位置和网页 styles.css 一致）
                 GeometryReader { g in
@@ -56,6 +67,7 @@ struct RootView: View {
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
                 .ignoresSafeArea(.keyboard)
+                .opacity(m.bootHide ? 0 : 1)
             }   // 网页还没发来底栏状态（刚打开、预加载时）什么都不画：旧的玻璃菜单栏和蓝色加号已经不用了
             // 批量添加的「再加一个」：系统液态玻璃，画在网页按钮的位置上（网页坐标 = 屏幕坐标）
             ZStack {

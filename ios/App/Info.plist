@@ -57,7 +57,9 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string></string>
+		<string>AppBg</string>
+		<key>UIImageName</key>
+		<string>BootLogo</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

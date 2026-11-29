@@ -65,6 +65,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private WebView web;
     private FrameLayout root;
+    /** 启动时网页画出来之前的那颗 logo；bootDy：屏幕正中比网页正中低多少（dp = 网页的 px） */
+    private android.widget.ImageView bootLogo;
+    volatile float bootDy;
+    /** 网页的启动动画脚本已经在跑（会来调 bootShown）：兜底多等一会儿，慢手机上网页的 logo 还没画出来就撤会闪空白 */
+    volatile boolean bootHello;
     DockHost dock;
     private Uri appUri;
     private ValueCallback<Uri[]> fileCb;
@@ -103,11 +108,26 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsets.Type.ime());
             v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            // 启动 logo 对准屏幕正中（系统启动画面的图标在那），网页按同样的偏移画它那颗
+            float dy = (bars.bottom - bars.top) / 2f;
+            if (bootLogo != null) bootLogo.setTranslationY(dy);
+            bootDy = dy / getResources().getDisplayMetrics().density;
             return WindowInsets.CONSUMED;
         });
         String theme = Store.prefs(this).getString("theme", "auto");
         dock = new DockHost(this, root, web, isDark(theme));
         applyTheme(theme);
+        // 启动：系统启动画面（themes.xml 的 boot_splash）一收，这里接着在同一个位置画同一颗 logo，
+        // 等网页的启动动画（index.html 的 #boot）第一帧画出来、调 MCNative.bootShown() 再撤掉，看起来是同一颗 logo 被线劈开
+        int s96 = Math.round(96 * getResources().getDisplayMetrics().density);
+        bootLogo = new android.widget.ImageView(this);
+        bootLogo.setImageResource(R.drawable.boot_logo);
+        bootLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+        bootLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        root.addView(bootLogo, new FrameLayout.LayoutParams(s96, s96, android.view.Gravity.CENTER));
+        // 系统启动画面默认淡出退场：logo 先淡掉、上面这颗还没显示出来，中间虚一下（模拟器录屏看到的）。
+        // 接管退场直接撤掉——这时这一页的第一帧已经画好了同一颗 logo
+        getSplashScreen().setOnExitAnimationListener(android.window.SplashScreenView::remove);
         setupWeb();
         loadApp(hash(getIntent()));
         preferHighRefresh();
@@ -170,6 +190,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
+                ui.postDelayed(MainActivity.this::bootShown, bootHello ? 6000 : 1500);   // 兜底：旧网页没有启动动画、不会来撤
                 // 底部悬浮控件换成原生：网页那一份藏起来（今日页展开动画还要用它的位置），状态发给原生
                 v.evaluateJavascript(DockModel.HIDE_CSS_JS + DockModel.NAV_JS, null);
             }
@@ -293,7 +314,18 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
     }
 
+    /** 网页的启动动画第一帧（静止的同一颗 logo）已经画出来，撤掉原生那颗 */
+    void bootShown() {
+        if (bootLogo == null) return;
+        root.removeView(bootLogo);
+        bootLogo = null;
+        // 撤掉以后（下一帧）才让网页开始劈开：网页第一帧后常常忙一阵，不等这一下劈开会在原生 logo 下面播完
+        root.postOnAnimation(() -> web.evaluateJavascript("window.__bootGo&&__bootGo()", null));
+        ui.postDelayed(() -> { if (dock != null) dock.bootReveal(); }, 360);   // 劈开播完，原生底栏再出来
+    }
+
     private void showOffline() {
+        bootShown();
         boolean dark = isDark(Store.prefs(this).getString("theme", "auto"));
         String bg = dark ? "#141416" : "#F7FAFC", fg = dark ? "#EEEEF1" : "#171B20", sub = dark ? "#8F929B" : "#6E757E", acc = dark ? "#5A77AD" : "#4C6EAC";
         String html = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -326,7 +358,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     void applyTheme(String pref) {
         boolean dark = isDark(pref);
         if (dock != null) dock.setDark(dark);
-        int bg = dark ? 0xFF141416 : 0xFFF7FAFC;
+        int bg = dark ? 0xFF141416 : 0xFFF8F8FA;   // 和网页 --bg、启动画面同色
         root.setBackgroundColor(bg);
         if (web != null) web.setBackgroundColor(bg);
         WindowInsetsController ic = getWindow().getInsetsController();

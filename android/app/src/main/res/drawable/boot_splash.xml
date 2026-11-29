@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统启动画面的图标（windowSplashScreenAnimatedIcon）：没有图标底色时系统把它画成 288dp 见方，
+     图里 logo 占正中三分之一 = 96dp，和网页启动动画、MainActivity 的 bootLogo 同一个大小和位置，打开时看起来是同一颗 logo。
+     留白直接画在图里：layer-list 里给 item 写宽高会被启动画面忽略（模拟器上 logo 被拉到约 170dp） -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/boot_splash_icon" android:gravity="fill" />
