@@ -104,6 +104,34 @@ final class Widgets {
         }
     }
 
+    /**
+     * 整月格子先全部恢复成布局里的默认样子（普通背景、正文色、色条 / 圆点 / 「+n」 / 横条 / 交界线都藏起来）。
+     * 桌面更新小组件时会在原来那套格子上「补改」，不会重新建：只给今天设高亮、别的格子不改回去的话，
+     * 昨天那一格的高亮会一直留着（换月后那一格换了数字，看起来就是两天同时被选中）。
+     */
+    private static void resetGrid(Context c, RemoteViews rv, int rows) {
+        int G = android.view.View.GONE;
+        for (int r = 0; r < 6; r++) {
+            if (ROW[r] != 0) rv.setViewVisibility(ROW[r], r < rows ? android.view.View.VISIBLE : G);
+            rv.setViewVisibility(BARS[r], G);
+            if (ST[r] != 0) { rv.setViewVisibility(ST[r], G); rv.setViewVisibility(SB[r], G); rv.setViewVisibility(SV[r], G); }
+        }
+        for (int i = 0; i < rows * 7; i++) {
+            int row = i / 7, col = i % 7;
+            rv.setInt(CELL[i], "setBackgroundResource", row < 5 ? (col < 6 ? R.drawable.cell_rb : R.drawable.cell_b) : (col < 6 ? R.drawable.cell_r : R.drawable.cell_n));
+            rv.setInt(N[i], "setBackgroundResource", 0);
+            rv.setColorInt(N[i], "setTextColor", TEXT_L, TEXT_D);
+            for (int k = 0; k < MAX_EV; k++) rv.setViewVisibility(EV[i][k], G);
+            for (int k = 0; k < 3; k++) rv.setViewVisibility(OD[i][k], G);
+            rv.setViewVisibility(DOTS[i], G);
+            rv.setViewVisibility(MORE[i], G);
+            rv.setViewVisibility(STK[i], G);
+            rv.setViewVisibility(SE[i][0], G);
+            rv.setViewVisibility(SE[i][1], G);
+            rv.setViewVisibility(CNT[i], G);
+        }
+    }
+
     // ---------- 整月 ----------
     /** 这个小组件当前往前/往后翻了几个月；超过 30 分钟没动就回到本月 */
     static int offset(Context c, int id) {
@@ -174,7 +202,7 @@ final class Widgets {
         // 这个月实际需要几行：最后一整行都是下个月的话，整行去掉（列是等分的，隐藏一格会自动重排）
         int off0 = (jsDay - ws + 7) % 7;
         int rows = (int) Math.ceil((off0 + ym.lengthOfMonth()) / 7.0);
-        for (int r = rows; r < 6; r++) if (ROW != null && ROW[r] != 0) rv.setViewVisibility(ROW[r], android.view.View.GONE);
+        resetGrid(c, rv, rows);   // 也管隐藏多余的行
         cap = capacity(heightDp, rows);   // 按实际行数重算
         // 格子里摆满色条后底下还剩多高（放「+n」用）：和 capacity() 同一套算法
         float cellH = (heightDp - 4 - 30 - 15 - 0.6f) / rows, spare = cellH - 1.5f - 17f - Math.max(cap, 0) * SLOT_DP - 3.5f;
@@ -627,7 +655,8 @@ final class Widgets {
             r.setInt(R.id.it_bar, "setBackgroundResource", BAR[e.priority]);
         }
         Integer bc = Data.CUR != null ? Data.CUR.calColorOf(e) : null;
-        if (bc != null) r.setColorStateList(R.id.it_bar, "setBackgroundTintList", ColorStateList.valueOf(bc), ColorStateList.valueOf(bc));
+        // 列表的行也会被拿来重用：没有日历色时要把上一条留下的着色清掉
+        r.setColorStateList(R.id.it_bar, "setBackgroundTintList", bc != null ? ColorStateList.valueOf(bc) : null);
         String t = e.timeLabel(Data.h12(c));
         String sub = (prefix != null ? prefix + " · " : "") + (t.isEmpty() ? I18n.t("全天") : t);
         if (e.days > 1) sub += " · " + I18n.t("{0} 天", e.days);
@@ -723,7 +752,7 @@ final class Widgets {
             boolean isToday = date.equals(today);
             rv.setTextViewText(WKH[i], I18n.wk((i + 1) % 7) + "\n" + date.getDayOfMonth());
             rv.setTextColor(WKH[i], isToday ? c.getColor(R.color.sel) : c.getColor(R.color.w_text2));
-            if (isToday) rv.setInt(WKC[i], "setBackgroundResource", R.drawable.wk_today);
+            rv.setInt(WKC[i], "setBackgroundResource", isToday ? R.drawable.wk_today : 0);   // 别的列要改回去：桌面在原来的格子上补改，昨天的高亮会留着
             int shown = l.size() > 5 ? 4 : l.size();
             for (int k = 0; k < 5; k++) {
                 if (k < shown) {
@@ -734,6 +763,7 @@ final class Widgets {
                 } else rv.setViewVisibility(WKE[i][k], android.view.View.INVISIBLE);
             }
             if (l.size() > 5) { rv.setViewVisibility(WKM[i], android.view.View.VISIBLE); rv.setTextViewText(WKM[i], "+" + (l.size() - 4)); }
+            else rv.setViewVisibility(WKM[i], android.view.View.GONE);
         }
         rv.setOnClickPendingIntent(android.R.id.background, Engine.openApp(c, "#sched", 304));
         return rv;
@@ -756,7 +786,7 @@ final class Widgets {
         // 这个月实际需要几行：最后一整行都是下个月的话，整行去掉（列是等分的，隐藏一格会自动重排）
         int off0 = (jsDay - ws + 7) % 7;
         int rows = (int) Math.ceil((off0 + ym.lengthOfMonth()) / 7.0);
-        for (int r = rows; r < 6; r++) if (ROW != null && ROW[r] != 0) rv.setViewVisibility(ROW[r], android.view.View.GONE);
+        resetGrid(c, rv, rows);   // 也管隐藏多余的行
 
         for (int i = 0; i < 42; i++) {
             if (i >= rows * 7) continue;
@@ -1019,6 +1049,7 @@ final class Widgets {
             r.setTextViewText(R.id.cs_title, co.type.isEmpty() ? co.code : co.code + "  " + I18n.t(co.type));
             r.setTextViewText(R.id.cs_sub, Data.range(co.start, co.end, Data.h12(c)) + (co.room.isEmpty() ? "" : " · " + co.room));
             String state = "";
+            r.setInt(R.id.cs_root, "setBackgroundResource", 0);   // 列表的行会被重用：先清掉上一条的「上课中」底色
             if (isToday && nm >= co.startMin) {
                 state = I18n.t("上课中");
                 r.setInt(R.id.cs_root, "setBackgroundResource", R.drawable.live_bg);
