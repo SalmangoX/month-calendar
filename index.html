@@ -26,73 +26,58 @@
   })();
 </script>
 <style>
-  /* 启动动画（约 0.3 秒，只播一次；用户嫌慢，别拉长）：先显示 logo（原图，不变形、不缩放）→ 一道白线从屏幕最底下往上贯穿屏幕，正好穿过 logo 中间那条线
-     → 整屏顺着这条线劈开，左右两半往两边推开：logo 的两半贴在切口上被线推着走、切口带阴影、下面一层暗影跟着散掉，有前后层次。
+  /* 启动动画（约 0.65 秒，只播一次；用户嫌慢，别拉长；2026-11-30 用户定的：不要白线、不要左右打开）：启动时整屏是一块盖着的板，正中是 logo（原图，不变形）；
+     logo 往屏幕里面沉（缩小、淡掉，不往下走），板跟着淡掉；下面的软件从屏幕里面浮上来（从小一点放大到铺满），压在它上面的暗影同时散掉，有前后层次。
      写在这里不放 styles.css：样式表还没下完也能先画出来 */
-  #boot { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; --bt-bg: #F8F8FA; --dim: rgba(20,20,30,.10); }
+  #boot { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; --bt-bg: #F8F8FA; --dim: rgba(20,20,30,.22); }
   [data-theme="dark"] #boot { --bt-bg: #141416; --dim: rgba(0,0,0,.45); }
   #boot .dim { position: absolute; inset: 0; background: var(--dim); }
-  #boot .h { position: absolute; top: 0; bottom: 0; width: 50%; will-change: transform; }
+  #boot .h { position: absolute; top: 0; bottom: 0; width: 50%; will-change: opacity; }
   #boot .h.l { left: 0; }
   #boot .h.r { right: 0; }
   #boot .h { background: var(--bt-bg); }
-  /* logo 的两半贴在两边底板的切口上，跟着切口一起被推走（不自己先跑），切口的亮边压在 logo 上面。
+  /* logo 分成两半放在左右两块板上（以前左右打开时用；现在两半一起沉，看起来还是一整颗）。
      logo 是内嵌的高清图（从 App 图标裁出来的 288px webp，约 4KB）：不用等下载，第一帧一定有；3 倍屏也不糊。
      --boot-dy：安卓的网页夹在状态栏和导航条之间，原生告诉网页屏幕正中在哪（和启动画面、原生那颗 logo 对齐） */
   #boot .lh { position: absolute; top: calc(50% - 48px + var(--boot-dy, 0px)); width: 48px; height: 96px; opacity: 0;
     background: url(data:image/webp;base64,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) 0 0 / 96px 96px no-repeat; }
-  #boot .lh.l { right: 0; }
-  #boot .lh.r { left: 0; background-position: -48px 0; }
+  #boot .lh.l { right: 0; transform-origin: 100% 50%; }
+  #boot .lh.r { left: 0; background-position: -48px 0; transform-origin: 0 50%; }
   #boot.nat .lh { opacity: 1; }   /* App 里原生已经画着同一颗 logo：不再淡入，直接接上 */
-  /* 切口：线走完那一刻变成两半各自的亮边（合起来正好是那条 3px 的线）+ 往外的一道阴影 */
-  #boot .h::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1.5px; background: #FFFBF2; opacity: 0; }
-  #boot .l::after { right: 0; }
-  #boot .r::after { left: 0; }
-  #boot .h::before { content: ""; position: absolute; top: 0; bottom: 0; width: 28px; opacity: 0; }
-  #boot .l::before { left: 100%; background: linear-gradient(90deg, rgba(0,0,0,.16), transparent); }
-  #boot .r::before { right: 100%; background: linear-gradient(-90deg, rgba(0,0,0,.16), transparent); }
-  [data-theme="dark"] #boot .l::before { background: linear-gradient(90deg, rgba(0,0,0,.5), transparent); }
-  [data-theme="dark"] #boot .r::before { background: linear-gradient(-90deg, rgba(0,0,0,.5), transparent); }
-  #boot .cut { position: absolute; left: calc(50% - 1.5px); top: 0; bottom: 0; width: 3px; border-radius: 1.5px; background: #FFFBF2;
-    box-shadow: 0 0 6px rgba(255,251,242,.7); transform-origin: 50% 100%; transform: scaleY(0); }
-  /* 浅色：白线压在接近白的底上看不见，描一圈 logo 的雾紫 + 柔光（切口的亮边同样） */
-  [data-theme="light"] #boot .cut { box-shadow: 0 0 0 1px rgba(158,154,200,.6), 0 0 10px 1px rgba(158,154,200,.75); }
-  [data-theme="light"] #boot .h::after { box-shadow: 0 0 0 .75px rgba(158,154,200,.6), 0 0 8px rgba(158,154,200,.6); }
-  /* 动画要等第一帧真正画出来才开始（脚本在 requestAnimationFrame 里挂 .go）：iPhone 的 WebKit 在后面的脚本还在跑时就开始给 CSS 动画计时，
-     冷启动第一帧要 0.5 秒以上才出来，0.3 秒的劈开在看不见的时候就播完了（2026-11-28 在模拟器里录屏发现的） */
-  #boot.go .dim { animation: boot-fade .18s ease-out .13s both; }
-  #boot.go .h.l { animation: boot-l .18s cubic-bezier(.5,0,.2,1) .13s both; }
-  #boot.go .h.r { animation: boot-r .18s cubic-bezier(.5,0,.2,1) .13s both; }
-  #boot.go .lh { opacity: 1; animation: boot-in .06s ease-out both; }
-  #boot.go.nat .lh { animation: none; }
-  #boot.go .h::after, #boot.go .h::before { animation: boot-on 1ms linear .13s both; }
-  #boot.go .cut { animation: boot-cut .1s cubic-bezier(.5,0,.3,1) .03s both, boot-off 1ms linear .13s forwards; }
-  @keyframes boot-in { from { opacity: 0; } }
-  @keyframes boot-cut { from { transform: scaleY(0); } to { transform: none; } }
-  @keyframes boot-on { to { opacity: 1; } }
-  @keyframes boot-off { to { opacity: 0; } }
+  /* 只在挂上 .go 后才播（App 里等原生撤掉它那颗 logo 再挂，见下面的脚本）：
+     logo 像沉进水里：往屏幕里缩、越来越糊、带一点水色、淡掉；盖着的板慢慢淡掉；软件从里面浮上来。
+     几段互相重叠、都用首尾平滑的减速曲线，看起来是一口气连着的（用户嫌一段一段地不丝滑） */
+  #boot.go .lh { opacity: 1; animation: boot-sink .5s cubic-bezier(.33,0,.2,1) both; }
+  #boot.go .h { animation: boot-fade .38s cubic-bezier(.45,0,.25,1) .1s both; }
+  #boot.go .dim { animation: boot-fade .5s cubic-bezier(.45,0,.25,1) .12s both; }
+  #boot.go ~ #pages { animation: boot-rise .56s cubic-bezier(.22,1,.36,1) .1s both; will-change: transform; }
+  #boot.go ~ #dock2 { animation: boot-rise .56s cubic-bezier(.22,1,.36,1) .1s both; transform-origin: 50% calc(var(--d2-b, 0px) + var(--d2-hit, 64px) - 50vh); }   /* 和软件同一个缩放中心（屏幕正中） */
   @keyframes boot-fade { to { opacity: 0; } }
-  @keyframes boot-l { to { transform: translateX(-100%); } }
-  @keyframes boot-r { to { transform: translateX(100%); } }
+  /* logo 两半一起沉：各自按整颗 logo 的中心缩放（左半边的中心在右边缘、右半边在左边缘），合起来还是一颗完整的 logo */
+  @keyframes boot-sink {
+    0% { transform: scale(1); filter: blur(0) saturate(1); opacity: 1; }
+    45% { opacity: .75; }
+    100% { transform: scale(.62); filter: blur(7px) saturate(.6) hue-rotate(-12deg); opacity: 0; }
+  }
+  @keyframes boot-rise { from { transform: scale(.9); } }
   @media (prefers-reduced-motion: reduce) { #boot { display: none; } }
 </style>
 <link rel="stylesheet" href="styles.css?v=0.22.0">
 <link rel="stylesheet" href="days.css?v=0.22.0">
 </head>
 <body>
-<!-- 启动动画（样式在 <head> 里）：logo 原样不动，一道白线从下往上贯穿屏幕，再顺着线左右推开，播完自己删掉 -->
+<!-- 启动动画（样式在 <head> 里）：logo 往屏幕里沉下去淡掉，软件从里面浮上来，播完自己删掉 -->
 <div id="boot" aria-hidden="true">
   <div class="dim"></div>
   <div class="h l"><div class="lh l"></div></div>
   <div class="h r"><div class="lh r"></div></div>
-  <i class="cut"></i>
 </div>
 <script>
   (function () {
     var b = document.getElementById('boot');
     if (!b) return;
     var rm = function () { if (b.parentNode) b.parentNode.removeChild(b); };
-    b.addEventListener('animationend', function (e) { if (e.animationName === 'boot-r') rm(); });
+    document.addEventListener('animationend', function (e) { if (e.animationName === 'boot-rise') rm(); });   // 软件顶上来停稳才删（删掉时它的动画规则也跟着失效）
     // 开始播：挂 .go。兜底删除从这时起计时（动画没跑完，比如页面在后台打开，也删掉）
     var go = function () {
       if (b.classList.contains('go')) return;
@@ -100,11 +85,16 @@
       setTimeout(rm, 1000);
     };
     // App 里（安卓 / iPhone）：打开时原生先在屏幕正中画着同一颗 logo（接着系统启动画面）。网页第一帧先静止画出同一颗 logo，
-    // 告诉原生撤掉它那颗；原生撤掉以后回调 __bootGo()，这时才开始劈开——不然网页第一帧后常常忙上一百多毫秒，
-    // 消息到原生时劈开已经在原生 logo 下面播完了（2026-11-28 模拟器里打日志查到的）。原生 0.6 秒没回调就自己开始。
+    // 告诉原生撤掉它那颗；原生撤掉以后回调 __bootGo()，这时才开始对开——不然网页第一帧后常常忙上一百多毫秒，
+    // 消息到原生时对开已经在原生 logo 下面播完了（2026-11-28 模拟器里打日志查到的）。原生 0.6 秒没回调就自己开始。
     // 没有原生（Mac、浏览器）：第一帧直接开始，logo 淡入
     var N = window.MCNative;
-    if (N && N.bootShown) {
+    if (N && N.bootNative) {
+      // 新的 App（iPhone）：启动动画整个由原生画（logo 沉进水里、软件浮上来），网页只报「第一帧画好了」
+      rm();
+      try { if (N.bootHello) N.bootHello(); } catch (e) {}
+      requestAnimationFrame(function () { requestAnimationFrame(function () { try { N.bootShown(); } catch (e) {} }); });
+    } else if (N && N.bootShown) {   // 老一点的 App（网页画启动动画、原生先画着 logo 等网页接手）
       b.classList.add('nat');
       try { if (N.bootHello) N.bootHello(); } catch (e) {}   // 先告诉原生「有启动动画、会来撤 logo」：原生的兜底就多等一会儿，不在网页 logo 画出来前撤掉
       try { if (N.bootDy) b.style.setProperty('--boot-dy', (+N.bootDy() || 0) + 'px'); } catch (e) {}

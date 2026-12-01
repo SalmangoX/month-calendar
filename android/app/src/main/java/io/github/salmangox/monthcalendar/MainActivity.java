@@ -65,8 +65,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private WebView web;
     private FrameLayout root;
-    /** 启动时网页画出来之前的那颗 logo；bootDy：屏幕正中比网页正中低多少（dp = 网页的 px） */
+    /** 启动动画（原生画，2026-11-30 用户定的）：盖板、压在网页上的暗影、正中那颗 logo；bootDy：屏幕正中比网页正中低多少（dp = 网页的 px） */
     private android.widget.ImageView bootLogo;
+    private View bootCover, bootDim;
+    private boolean bootGo;
     volatile float bootDy;
     /** 网页的启动动画脚本已经在跑（会来调 bootShown）：兜底多等一会儿，慢手机上网页的 logo 还没画出来就撤会闪空白 */
     volatile boolean bootHello;
@@ -117,14 +119,22 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         String theme = Store.prefs(this).getString("theme", "auto");
         dock = new DockHost(this, root, web, isDark(theme));
         applyTheme(theme);
-        // 启动：系统启动画面（themes.xml 的 boot_splash）一收，这里接着在同一个位置画同一颗 logo，
-        // 等网页的启动动画（index.html 的 #boot）第一帧画出来、调 MCNative.bootShown() 再撤掉，看起来是同一颗 logo 被线劈开
+        // 启动：系统启动画面（themes.xml 的 boot_splash）一收，这里接着在同一个位置画同一颗 logo（盖板 + logo），
+        // 网页第一帧画好、调 MCNative.bootShown() 后播启动动画（bootShown）：logo 沉进水里，软件从里面浮上来
         int s96 = Math.round(96 * getResources().getDisplayMetrics().density);
+        int bg = isDark(theme) ? 0xFF141416 : 0xFFF8F8FA;
+        bootDim = new View(this);
+        bootDim.setBackgroundColor(0x2E000000);   // 软件浮上来之前压着的暗影（18%）
+        root.addView(bootDim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bootCover = new View(this);
+        bootCover.setBackgroundColor(bg);
+        root.addView(bootCover, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         bootLogo = new android.widget.ImageView(this);
         bootLogo.setImageResource(R.drawable.boot_logo);
         bootLogo.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
         bootLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         root.addView(bootLogo, new FrameLayout.LayoutParams(s96, s96, android.view.Gravity.CENTER));
+        web.setScaleX(0.9f); web.setScaleY(0.9f);   // 盖板下面先缩着，动画时浮上来
         // 系统启动画面默认淡出退场：logo 先淡掉、上面这颗还没显示出来，中间虚一下（模拟器录屏看到的）。
         // 接管退场直接撤掉——这时这一页的第一帧已经画好了同一颗 logo
         getSplashScreen().setOnExitAnimationListener(android.window.SplashScreenView::remove);
@@ -314,18 +324,46 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         });
     }
 
-    /** 网页的启动动画第一帧（静止的同一颗 logo）已经画出来，撤掉原生那颗 */
+    /** 网页第一帧画好了（或者兜底）：播启动动画，和 iPhone（CadenceApp.swift 的 BootCover）一样：
+     *  logo 往屏幕里沉，像隔着水面一样晃着变形、越沉越糊越暗越偏冷、最后看不见；盖板淡掉，网页从 0.9 倍浮上来。
+     *  全是 View 的属性动画（渲染线程画），网页这时候忙也不掉帧 */
     void bootShown() {
-        if (bootLogo == null) {
-            // 不是冷启动（网页整页重来，比如更新后自动刷新）：网页的 logo 在等这一下才劈开，马上回它，不然干等 0.6 秒
-            if (web != null) web.evaluateJavascript("window.__bootGo&&__bootGo()", null);
-            return;
-        }
-        root.removeView(bootLogo);
-        bootLogo = null;
-        // 撤掉以后（下一帧）才让网页开始劈开：网页第一帧后常常忙一阵，不等这一下劈开会在原生 logo 下面播完
-        root.postOnAnimation(() -> web.evaluateJavascript("window.__bootGo&&__bootGo()", null));
-        ui.postDelayed(() -> { if (dock != null) dock.bootReveal(); }, 360);   // 劈开播完，原生底栏再出来
+        if (web != null) web.evaluateJavascript("window.__bootGo&&__bootGo()", null);   // 老网页（自己画启动动画的那一版）在等这一下
+        if (bootLogo == null || bootGo) return;
+        bootGo = true;
+        final android.widget.ImageView logo = bootLogo;
+        final View cover = bootCover, dim = bootDim;
+        android.animation.ValueAnimator sink = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        sink.setDuration(620);
+        sink.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.25f, 1f));
+        final android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+        sink.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            float sc = 1 - 0.42f * t;                                                     // 往屏幕里退
+            float w = (float) (Math.sin(t * Math.PI * 2.6) * (1 - t) * 0.07);             // 隔着水面看：横竖交替地晃，越深越平
+            logo.setScaleX(sc * (1 + w)); logo.setScaleY(sc * (1 - w));
+            logo.setRotation((float) (Math.sin(t * Math.PI * 1.8) * 3 * (1 - t)));
+            float d = Math.min(1f, t * 1.2f);
+            cm.setScale(1 - 0.45f * d, 1 - 0.25f * d, 1 - 0.05f * d, 1);                  // 越深越暗、偏蓝
+            logo.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            float r = 7 * t * t * getResources().getDisplayMetrics().density;
+            logo.setRenderEffect(r > 0.5f ? android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.DECAL) : null);
+            logo.setAlpha((float) (1 - Math.pow(t, 1.6)));
+        });
+        sink.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                root.removeView(logo); root.removeView(cover); root.removeView(dim);
+                if (bootLogo == logo) { bootLogo = null; bootCover = null; bootDim = null; }
+            }
+        });
+        sink.start();
+        cover.animate().alpha(0f).setStartDelay(120).setDuration(420)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.45f, 0f, 0.25f, 1f)).start();
+        dim.animate().alpha(0f).setStartDelay(120).setDuration(550)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.45f, 0f, 0.25f, 1f)).start();
+        web.animate().scaleX(1f).scaleY(1f).setStartDelay(80).setDuration(600)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
+        ui.postDelayed(() -> { if (dock != null) dock.bootReveal(); }, 420);   // 软件快浮上来了，原生底栏再出来
     }
 
     private void showOffline() {

@@ -68,21 +68,22 @@ final class NavModel: ObservableObject {
     var lgT: Double = 0
     @Published var drawer: Drawer?
     @Published var drawerOpen = false
-    /// iPhone 启动：网页的启动动画（index.html 的 #boot）画出来之前，原生在屏幕正中接着启动画面画同一颗 logo（RootView）；网页发来 boot 后撤掉
+    /// iPhone 启动：接着启动画面（同一颗 logo）由原生画启动动画（CadenceApp.swift 的 BootCover）；网页第一帧画好发来 boot 后开始
     @Published var booting = true
-    /// 启动动画（劈开、推开约 0.3 秒）播完之前，原生底栏和玻璃层先不露出来（它们画在网页上面，会盖在启动动画上）
+    /// 启动动画开始了：logo 沉进水里、盖板淡掉、网页从里面浮上来
+    @Published var bootGo = false
+    /// 启动动画播完之前，原生底栏和玻璃层先不露出来
     @Published var bootHide = true
-    /// 网页的启动动画第一帧（静止的 logo）画出来了（或者兜底）：撤掉原生 logo，再让网页开始劈开（__bootGo），
-    /// 动画播完再让底栏、玻璃层出来
+    /// 网页第一帧画好了（或者兜底）：开始启动动画，播完撤掉盖板，再让底栏、玻璃层出来
     func bootDone() {
-        // 网页在等这一下才劈开：不是冷启动也要马上回（后台放久了网页进程被回收、更新后自动刷新，网页会整页重来，
-        // 不回它就静止的 logo 干等 0.6 秒，看起来卡住、没有动画）
+        // 老网页（还在网页里画启动动画的那一版）在等这一下：不是冷启动也马上回它
         DispatchQueue.main.async { [weak self] in self?.eval("window.__bootGo&&__bootGo()", nil) }
-        guard booting else { return }
-        booting = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [weak self] in
-            withAnimation(.easeOut(duration: 0.15)) { self?.bootHide = false }
+        guard booting, !bootGo else { return }
+        bootGo = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { [weak self] in
+            withAnimation(.easeOut(duration: 0.2)) { self?.bootHide = false }
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { [weak self] in self?.booting = false }
     }
     /// 日历栏被左右拉动的距离：负 = 往回推（收起），正 = 往外拉（果冻一样变宽）
     @Published var drawerPull: CGFloat = 0

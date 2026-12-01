@@ -47,18 +47,12 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             WebView(controller: c).ignoresSafeArea()
-            if m.booting {
-                // 接着启动画面（Info.plist 的 UILaunchScreen：AppBg 底色 + BootLogo）在同一位置画同一颗 logo，
-                // 网页启动动画的第一帧画出来（下面是同一颗）再撤掉，看起来是同一颗 logo 被线劈开
-                ZStack {
-                    Color(uiColor: WebController.appBg)
-                    Image("BootLogo").resizable().frame(width: 96, height: 96)
-                }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-            }
+                // 启动：软件从屏幕里面浮上来（原生做缩放，不受网页这时候忙不忙的影响）
+                .scaleEffect(m.bootGo || !m.booting ? 1 : 0.9)
+                .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.6).delay(0.08), value: m.bootGo)
+            if m.booting { BootCover(go: m.bootGo) }
             GlassLayer(m: m).ignoresSafeArea() // 网页里的玻璃控件：系统液态玻璃
-                .opacity(m.bootHide ? 0 : 1)   // 启动动画播完再出来（它画在网页上面，会盖住劈开）
+                .opacity(m.bootHide ? 0 : 1)   // 启动动画播完再出来（它画在网页上面）
             if m.dock != nil {
                 // 新底栏：左时钟胶囊 · 中分页点 · 右 logo 扇形菜单（位置和网页 styles.css 一致）
                 GeometryReader { g in
@@ -83,5 +77,44 @@ struct RootView: View {
             if cam.req != nil { NativeCamView(m: cam).transition(.opacity).zIndex(10) }   // 纪念相机（原生全屏）
         }
         .background(Color(uiColor: WebController.appBg))
+    }
+}
+
+/// 启动动画（2026-11-30 用户定的）：接着启动画面（Info.plist 的 UILaunchScreen：AppBg 底色 + BootLogo）在同一位置画同一颗 logo，
+/// 网页第一帧画好后，logo 像沉进水里：往屏幕里缩、像隔着水面一样晃着变形、越沉越糊越暗越偏冷、最后看不见；
+/// 盖板跟着淡掉，下面的软件从里面浮上来（RootView 里 WebView 的 scaleEffect）。全是原生图形层，网页忙也不掉帧
+struct BootCover: View {
+    let go: Bool
+    var body: some View {
+        ZStack {
+            Color(uiColor: WebController.appBg)
+                .opacity(go ? 0 : 1)
+                .animation(.timingCurve(0.45, 0, 0.25, 1, duration: 0.42).delay(0.12), value: go)
+            Color.black.opacity(go ? 0 : 0.18)   // 软件浮上来之前压着的一层暗影（在盖板下面）
+                .animation(.timingCurve(0.45, 0, 0.25, 1, duration: 0.55).delay(0.12), value: go)
+                .zIndex(-1)
+            Image("BootLogo").resizable().frame(width: 96, height: 96)
+                .modifier(Sink(t: go ? 1 : 0))
+                .animation(.timingCurve(0.3, 0, 0.25, 1, duration: 0.62), value: go)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    /// t：0 = 在水面上，1 = 沉到看不见
+    private struct Sink: ViewModifier, Animatable {
+        var t: Double
+        var animatableData: Double { get { t } set { t = newValue } }
+        func body(content: Content) -> some View {
+            let s = 1 - 0.42 * t                                   // 往屏幕里退
+            let w = sin(t * .pi * 2.6) * (1 - t) * 0.07            // 隔着水面看：横竖交替地晃，越深越平
+            let deep = min(1, t * 1.2)
+            content
+                .scaleEffect(x: s * (1 + w), y: s * (1 - w))
+                .rotationEffect(.degrees(sin(t * .pi * 1.8) * 3 * (1 - t)))
+                .colorMultiply(Color(red: 1 - 0.45 * deep, green: 1 - 0.25 * deep, blue: 1 - 0.05 * deep))   // 越深越暗、偏蓝
+                .blur(radius: 7 * t * t)
+                .opacity(1 - pow(t, 1.6))
+        }
     }
 }

@@ -30,11 +30,15 @@ final class Bridge {
         this.c = a.getApplicationContext();
     }
 
-    /** 启动动画：网页那颗 logo 已经画出来了，原生那颗撤掉（index.html 的 #boot） */
+    /** 启动动画：网页第一帧画好了，开始播（MainActivity.bootShown） */
     @JavascriptInterface
     public void bootShown() { a.runOnUiThread(a::bootShown); }
 
-    /** 启动动画：网页有启动动画、等它的 logo 画出来会调 bootShown（原生的兜底多等一会儿） */
+    /** 启动动画由原生画（MainActivity.bootShown）：网页见到它就只报第一帧画好了 */
+    @JavascriptInterface
+    public boolean bootNative() { return true; }
+
+    /** 启动动画：网页第一帧画好了会调 bootShown（原生的兜底多等一会儿） */
     @JavascriptInterface
     public void bootHello() { a.bootHello = true; }
 

@@ -189,7 +189,8 @@ final class WebController: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             sysCalRead: function (j, cb) { post('sysCalRead', [String(j), String(cb)]); },
             devRot: function (on) { post('devRot', [!!on]); },
             bootHello: function () { post('bootHello'); },   // 启动动画脚本在跑，会来撤 logo（兜底多等一会儿）
-            bootShown: function () { post('boot'); },   // 启动动画：网页那颗 logo 画出来了，原生那颗撤掉（RootView）
+            bootShown: function () { post('boot'); },
+            bootNative: true,   // 启动动画由原生画（CadenceApp.swift 的 BootCover）：网页只报第一帧画好了   // 启动动画：网页那颗 logo 画出来了，原生那颗撤掉（RootView）
             openCam: function (j) { post('openCam', [String(j)]); }   // 纪念相机：原生全屏打开（NativeCam.swift）   // 纪念相机：开着时原生报手机横竖（App 只竖屏，网页自己收不到）
           };
         })();
