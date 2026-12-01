@@ -316,7 +316,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     /** 网页的启动动画第一帧（静止的同一颗 logo）已经画出来，撤掉原生那颗 */
     void bootShown() {
-        if (bootLogo == null) return;
+        if (bootLogo == null) {
+            // 不是冷启动（网页整页重来，比如更新后自动刷新）：网页的 logo 在等这一下才劈开，马上回它，不然干等 0.6 秒
+            if (web != null) web.evaluateJavascript("window.__bootGo&&__bootGo()", null);
+            return;
+        }
         root.removeView(bootLogo);
         bootLogo = null;
         // 撤掉以后（下一帧）才让网页开始劈开：网页第一帧后常常忙一阵，不等这一下劈开会在原生 logo 下面播完

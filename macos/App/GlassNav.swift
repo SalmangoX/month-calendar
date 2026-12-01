@@ -75,9 +75,11 @@ final class NavModel: ObservableObject {
     /// 网页的启动动画第一帧（静止的 logo）画出来了（或者兜底）：撤掉原生 logo，再让网页开始劈开（__bootGo），
     /// 动画播完再让底栏、玻璃层出来
     func bootDone() {
+        // 网页在等这一下才劈开：不是冷启动也要马上回（后台放久了网页进程被回收、更新后自动刷新，网页会整页重来，
+        // 不回它就静止的 logo 干等 0.6 秒，看起来卡住、没有动画）
+        DispatchQueue.main.async { [weak self] in self?.eval("window.__bootGo&&__bootGo()", nil) }
         guard booting else { return }
         booting = false
-        DispatchQueue.main.async { [weak self] in self?.eval("window.__bootGo&&__bootGo()", nil) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { [weak self] in
             withAnimation(.easeOut(duration: 0.15)) { self?.bootHide = false }
         }
