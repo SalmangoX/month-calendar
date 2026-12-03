@@ -33,8 +33,9 @@
   const safeTop = () => {
     if (!probe) {
       probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:var(--safe-t);visibility:hidden;pointer-events:none'; document.body.appendChild(probe);
-      // 安全区变了（Mac App 在网页加载完后才把 --safe-t 改成 28px 给红黄绿按钮）：重新排，吸附线、胶囊和星期条跟着更新
-      try { let h0 = probe.offsetHeight; new ResizeObserver(() => { if (probe.offsetHeight !== h0) { h0 = probe.offsetHeight; if (Cal.refresh) Cal.refresh(); } }).observe(probe); } catch (e) {}
+      // 安全区变了（Mac App 在网页加载完后才把 --safe-t 改成 28px 给红黄绿按钮）：重新排，吸附线、胶囊和星期条跟着更新。
+      // measKey 要清掉：视口大小没变，不清的话 measure() 直接沿用旧尺寸，吸附线不动
+      try { let h0 = probe.offsetHeight; new ResizeObserver(() => { if (probe.offsetHeight !== h0) { h0 = probe.offsetHeight; measKey = ''; if (Cal.refresh) Cal.refresh(); } }).observe(probe); } catch (e) {}
     }
     return probe.offsetHeight;
   };
@@ -61,7 +62,11 @@
     // 再加 --cal-shift（用户在效果图里调的整体上移，灵动岛那一段也露出日期）
     const rs = getComputedStyle(document.documentElement), px = k => parseFloat(rs.getPropertyValue(k)) || 0;
     TOP = base + (view === 'month' ? px('--cal-drop') + px('--cal-shift') : 0);
+    const rowH0 = rowH;
     rowH = Math.max(0, (pv ? fullH : H) - base) / 6.5;
+    // 行高变了（iPhone 刚打开时网页的尺寸 / 安全区在第一帧之后才定下来、转屏、改窗口大小）：滚动量按行数换算过去，
+    // 行还落在原来那条格线上。不然吸附线（标题板底边）跟着新行高挪了、行还停在旧位置，第一行顶上的线被标题板盖住一截
+    if (rowH0 && rowH && rowH !== rowH0) scrollY *= rowH / rowH0;
     // 【联动:顶部悬浮】见 CLAUDE.md「联动分组」
     // 吸附线 = 默认状态下本周那一行的顶边（月视图打开时当月第一行停在第二行的位置：TOP + rowH）。
     // 星期条的底边在吸附线上方 4px；月份胶囊的中线在最上面那行第一、第二条事件中间（格子大小、行的位置都不变）
